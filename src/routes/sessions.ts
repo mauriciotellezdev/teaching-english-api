@@ -12,7 +12,7 @@ type SessionBody = {
 };
 
 const SESSION_QUERY = `
-	SELECT s.id, s.token, s.status, s.current_reader_id, s.started_at, s.ended_at,
+	SELECT s.id, s.token, s.status, s.current_reader_id, s.started_at, s.ended_at, s.completed_at,
 		c.id AS class_id, c.name AS class_name,
 		l.id AS lesson_id, l.title AS lesson_title, l.reading_passage,
 		l.vocabulary, l.pronunciation, l.etymology, l.grammar, l.comprehension
@@ -181,6 +181,7 @@ export async function getInstructorSession(
 			current_reader_id: number | null;
 			started_at: string | null;
 			ended_at: string | null;
+			completed_at: string | null;
 			class_id: number;
 			class_name: string;
 			lesson_id: number | null;
@@ -201,6 +202,8 @@ export async function getInstructorSession(
 		currentReaderId: row.current_reader_id,
 		startedAt: row.started_at,
 		endedAt: row.ended_at,
+		completedAt: row.completed_at,
+		isCompleted: row.completed_at !== null,
 		participants: await roster(env, row.id),
 	} });
 }
@@ -214,10 +217,10 @@ export async function updateSession(
 	const body = (await req.json().catch(() => null)) as SessionBody | null;
 	if (!body) return badRequest('Invalid JSON');
 	const session = await env.DB.prepare(
-		`SELECT id, status, current_reader_id FROM sessions WHERE token = ? AND instructor_id = ?`
+		`SELECT id, status, current_reader_id, completed_at FROM sessions WHERE token = ? AND instructor_id = ?`
 	)
 		.bind(params.token, user.id)
-		.first<{ id: number; status: 'preparing' | 'active' | 'ended'; current_reader_id: number | null }>();
+		.first<{ id: number; status: 'preparing' | 'active' | 'ended'; current_reader_id: number | null; completed_at: string | null }>();
 	if (!session) return notFound();
 	if (session.status === 'ended') return badRequest('This session has ended');
 
@@ -238,6 +241,7 @@ export async function updateSession(
 		bindings.push(readerId);
 	}
 	if ('lessonId' in body) {
+		if (session.completed_at) return badRequest('A completed session lesson cannot be changed');
 		if (!Number.isInteger(body.lessonId) || !body.lessonId) return badRequest('Invalid lessonId');
 		const lesson = await env.DB.prepare('SELECT id FROM lessons WHERE id = ? AND is_published = 1')
 			.bind(body.lessonId)
@@ -262,7 +266,62 @@ export async function updateSession(
 	await env.DB.prepare(`UPDATE sessions SET ${assignments.join(', ')} WHERE id = ?`)
 		.bind(...bindings)
 		.run();
+	if (body.status === 'ended') {
+		await env.DB.prepare(
+			`UPDATE session_participants SET is_connected = 0, disconnected_at = datetime('now')
+			 WHERE session_id = ? AND is_connected = 1`
+		)
+			.bind(session.id)
+			.run();
+	}
 	return json({ updated: true });
+}
+
+export async function completeSessionLesson(
+	_req: Request,
+	env: Env,
+	params: Params,
+	user: AuthedInstructor
+): Promise<Response> {
+	const session = await env.DB.prepare(
+		`SELECT id, class_id, lesson_id, status, completed_at FROM sessions
+		 WHERE token = ? AND instructor_id = ?`
+	)
+		.bind(params.token, user.id)
+		.first<{
+			id: number;
+			class_id: number;
+			lesson_id: number | null;
+			status: 'preparing' | 'active' | 'ended';
+			completed_at: string | null;
+		}>();
+	if (!session) return notFound();
+	if (session.status !== 'active') return badRequest('Start the session before completing its lesson');
+	if (!session.lesson_id) return badRequest('Choose a lesson before completing the session');
+	if (session.completed_at) return json({ completed: true, alreadyCompleted: true });
+
+	const presentStudents = await env.DB.prepare(
+		`SELECT student_id FROM session_participants
+		 WHERE session_id = ? AND attendance = 'present'`
+	)
+		.bind(session.id)
+		.all<{ student_id: number }>();
+
+	await env.DB.batch([
+		env.DB.prepare(
+			`INSERT OR IGNORE INTO class_lesson_history (class_id, lesson_id, session_id)
+			 VALUES (?, ?, ?)`
+		).bind(session.class_id, session.lesson_id, session.id),
+		...presentStudents.results.map((participant) => env.DB.prepare(
+			`INSERT OR IGNORE INTO student_lesson_progress (student_id, lesson_id, session_id)
+			 VALUES (?, ?, ?)`
+		).bind(participant.student_id, session.lesson_id, session.id)),
+		env.DB.prepare(
+			`UPDATE sessions SET completed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+		).bind(session.id),
+	]);
+
+	return json({ completed: true, studentsRecorded: presentStudents.results.length });
 }
 
 export async function getStudentSession(
@@ -283,6 +342,7 @@ export async function getStudentSession(
 			lesson_id: number | null;
 			lesson_title: string | null;
 			reading_passage: string | null;
+			completed_at: string | null;
 		vocabulary: string | null;
 		pronunciation: string | null;
 		etymology: string | null;
@@ -312,6 +372,8 @@ export async function getStudentSession(
 		class: { id: row.class_id, name: row.class_name },
 		lesson: formatSessionLesson(row),
 		currentReaderId: row.current_reader_id,
+		completedAt: row.completed_at,
+		isCompleted: row.completed_at !== null,
 		participants: await roster(env, row.id),
 	} });
 }

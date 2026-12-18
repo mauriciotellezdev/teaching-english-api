@@ -13,7 +13,8 @@ import {
 } from './routes/students';
 import { listLevels } from './routes/levels';
 import { listLessons, getLesson, createLesson, updateLesson } from './routes/lessons';
-import { createSession, getInstructorSession, updateSession, getStudentSession } from './routes/sessions';
+import { createSession, getInstructorSession, updateSession, getStudentSession, completeSessionLesson } from './routes/sessions';
+import { listCompletedLessons, getCompletedLesson } from './routes/student-lessons';
 import {
 	listClasses,
 	createClass,
@@ -65,7 +66,10 @@ router.instructor('PATCH', '/lessons/:id', updateLesson);
 router.instructor('POST', '/sessions', createSession);
 router.instructor('GET', '/sessions/:token', getInstructorSession);
 router.instructor('PATCH', '/sessions/:token', updateSession);
+router.instructor('POST', '/sessions/:token/complete', completeSessionLesson);
 router.student('GET', '/student/sessions/:token', getStudentSession);
+router.student('GET', '/student/lessons', listCompletedLessons);
+router.student('GET', '/student/lessons/:id', getCompletedLesson);
 
 export default {
 	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
