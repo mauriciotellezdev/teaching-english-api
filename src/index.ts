@@ -12,6 +12,7 @@ import {
 	resetAccessCode,
 } from './routes/students';
 import { listLevels } from './routes/levels';
+import { listLessons, getLesson, createLesson, updateLesson } from './routes/lessons';
 import {
 	listClasses,
 	createClass,
@@ -52,6 +53,12 @@ router.instructor('GET', '/classes/:id', getClass);
 router.instructor('PATCH', '/classes/:id', renameClass);
 router.instructor('POST', '/classes/:id/students', assignStudent);
 router.instructor('DELETE', '/classes/:id/students/:studentId', removeStudent);
+
+// Instructor-only: prepare, preview, and publish lessons
+router.instructor('GET', '/lessons', listLessons);
+router.instructor('POST', '/lessons', createLesson);
+router.instructor('GET', '/lessons/:id', getLesson);
+router.instructor('PATCH', '/lessons/:id', updateLesson);
 
 export default {
 	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
