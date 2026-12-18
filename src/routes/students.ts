@@ -156,6 +156,37 @@ export async function updateStudentName(
 	return json({ student: formatStudent(row!) });
 }
 
+// PATCH /students/:id/level
+export async function updateStudentLevel(
+	req: Request,
+	env: Env,
+	params: Params,
+	_user: AuthedInstructor
+): Promise<Response> {
+	const body = (await req.json().catch(() => null)) as { levelId?: number } | null;
+	const levelId = body?.levelId;
+	if (!Number.isInteger(levelId) || !levelId) return badRequest('levelId is required');
+
+	const student = await env.DB.prepare('SELECT id FROM students WHERE id = ?')
+		.bind(params.id)
+		.first();
+	if (!student) return notFound();
+
+	const level = await env.DB.prepare('SELECT id FROM levels WHERE id = ?').bind(levelId).first();
+	if (!level) return badRequest('Invalid levelId');
+
+	await env.DB.prepare(
+		`UPDATE students SET level_id = ?, updated_at = datetime('now') WHERE id = ?`
+	)
+		.bind(levelId, params.id)
+		.run();
+
+	const row = await env.DB.prepare(BASE_QUERY + ' WHERE s.id = ?')
+		.bind(params.id)
+		.first<StudentRow>();
+	return json({ student: formatStudent(row!) });
+}
+
 // POST /students/:id/archive
 export async function archiveStudent(
 	_req: Request,

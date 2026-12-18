@@ -7,6 +7,7 @@ import {
 	getStudent,
 	createStudent,
 	updateStudentName,
+	updateStudentLevel,
 	archiveStudent,
 	resetAccessCode,
 } from './routes/students';
@@ -40,6 +41,7 @@ router.instructor('GET', '/students', listStudents);
 router.instructor('POST', '/students', createStudent);
 router.instructor('GET', '/students/:id', getStudent);
 router.instructor('PATCH', '/students/:id/name', updateStudentName);
+router.instructor('PATCH', '/students/:id/level', updateStudentLevel);
 router.instructor('POST', '/students/:id/archive', archiveStudent);
 router.instructor('POST', '/students/:id/reset-code', resetAccessCode);
 
