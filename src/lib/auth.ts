@@ -1,7 +1,7 @@
 import type { Env } from '../types';
 import { unauthorized } from './response';
 
-export type AuthedInstructor = { type: 'instructor'; id: number; email: string; name: string };
+export type AuthedInstructor = { type: 'instructor'; id: number; name: string };
 export type AuthedStudent = { type: 'student'; id: number; firstName: string };
 export type AuthedUser = AuthedInstructor | AuthedStudent;
 
@@ -17,7 +17,6 @@ export async function resolveAuth(request: Request, env: Env): Promise<AuthedUse
 			at.token_type,
 			at.instructor_id,
 			at.student_id,
-			i.email,
 			i.name AS instructor_name,
 			s.first_name
 		FROM auth_tokens at
@@ -31,15 +30,14 @@ export async function resolveAuth(request: Request, env: Env): Promise<AuthedUse
 			token_type: 'instructor' | 'student';
 			instructor_id: number | null;
 			student_id: number | null;
-			email: string | null;
 			instructor_name: string | null;
 			first_name: string | null;
 		}>();
 
 	if (!row) return null;
 
-	if (row.token_type === 'instructor' && row.instructor_id && row.email && row.instructor_name) {
-		return { type: 'instructor', id: row.instructor_id, email: row.email, name: row.instructor_name };
+	if (row.token_type === 'instructor' && row.instructor_id && row.instructor_name) {
+		return { type: 'instructor', id: row.instructor_id, name: row.instructor_name };
 	}
 
 	if (row.token_type === 'student' && row.student_id && row.first_name) {

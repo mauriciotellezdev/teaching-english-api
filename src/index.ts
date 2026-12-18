@@ -1,53 +1,65 @@
 import { preflight, json, notFound, unauthorized } from './lib/response';
 import { resolveAuth } from './lib/auth';
+import { Router } from './lib/router';
 import { instructorLogin, studentLogin, logout, me } from './routes/auth';
+import {
+	listStudents,
+	getStudent,
+	createStudent,
+	updateStudentName,
+	archiveStudent,
+	resetAccessCode,
+} from './routes/students';
+import { listLevels } from './routes/levels';
 import type { Env } from './types';
 
-// Routes that require the internal API_SECRET (called from Next.js server-side)
-const API_SECRET_ROUTES = /^\/api\//;
+const router = new Router();
 
-// Routes that are fully public (no auth of any kind)
-const PUBLIC_ROUTES: Record<string, (req: Request, env: Env) => Promise<Response>> = {
-	'GET /health': async () => json({ status: 'ok', service: 'english-learning-api' }),
-	'POST /auth/instructor/login': instructorLogin,
-	'POST /auth/student/login': studentLogin,
-};
+// Public
+router.public('GET', '/health', async () => json({ status: 'ok', service: 'english-learning-api' }));
+router.public('POST', '/auth/instructor/login', instructorLogin);
+router.public('POST', '/auth/student/login', studentLogin);
+
+// Authenticated (any role)
+router.authed('POST', '/auth/logout', logout);
+router.authed('GET', '/auth/me', me);
+
+// Instructor-only: levels
+router.instructor('GET', '/levels', listLevels);
+
+// Instructor-only: students
+router.instructor('GET', '/students', listStudents);
+router.instructor('POST', '/students', createStudent);
+router.instructor('GET', '/students/:id', getStudent);
+router.instructor('PATCH', '/students/:id/name', updateStudentName);
+router.instructor('POST', '/students/:id/archive', archiveStudent);
+router.instructor('POST', '/students/:id/reset-code', resetAccessCode);
 
 export default {
 	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
 
-		// CORS preflight
 		if (request.method === 'OPTIONS') return preflight();
 
-		const routeKey = `${request.method} ${url.pathname}`;
+		const matched = router.match(request.method, url.pathname);
+		if (!matched) return notFound();
 
-		// Public routes — no auth needed
-		if (PUBLIC_ROUTES[routeKey]) {
-			return PUBLIC_ROUTES[routeKey](request, env);
+		const { route, params } = matched;
+
+		if (route.requireAuth === false) {
+			return route.handler(request, env, params, null);
 		}
 
-		// /api/* routes require the shared API_SECRET from Next.js server
-		if (API_SECRET_ROUTES.test(url.pathname)) {
-			const header = request.headers.get('Authorization') ?? '';
-			const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-			if (!env.API_SECRET || token !== env.API_SECRET) return unauthorized();
-			// These routes are handled below after secret check
-		}
-
-		// All other routes require a user auth token
 		const user = await resolveAuth(request, env);
+		if (!user) return unauthorized();
 
-		// Auth routes that need a resolved user
-		if (routeKey === 'POST /auth/logout') {
-			if (!user) return unauthorized();
-			return logout(request, env, user);
+		if (route.requireAuth === 'instructor' && user.type !== 'instructor') {
+			return unauthorized('Instructor access required');
 		}
-		if (routeKey === 'GET /auth/me') {
-			if (!user) return unauthorized();
-			return me(request, env, user);
+		if (route.requireAuth === 'student' && user.type !== 'student') {
+			return unauthorized('Student access required');
 		}
 
-		return notFound();
+		return route.handler(request, env, params, user);
 	},
 } satisfies ExportedHandler<Env>;

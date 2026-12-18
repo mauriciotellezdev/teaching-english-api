@@ -1,9 +1,9 @@
-import { hashPassword, verifyPassword, generateToken } from '../lib/crypto';
+import { verifyPassword, generateToken } from '../lib/crypto';
 import { json, badRequest, unauthorized } from '../lib/response';
 import type { Env } from '../types';
 import type { AuthedUser } from '../lib/auth';
+import type { Params } from '../lib/router';
 
-// Token TTL: 30 days for students (they log in rarely), 8 hours for instructors
 const INSTRUCTOR_TTL_HOURS = 8;
 const STUDENT_TTL_DAYS = 30;
 
@@ -13,28 +13,32 @@ function expiresAt(hours: number): string {
 	return d.toISOString().replace('T', ' ').slice(0, 19);
 }
 
-// POST /auth/instructor/login
-export async function instructorLogin(request: Request, env: Env): Promise<Response> {
-	let body: { email?: string; password?: string };
-	try {
-		body = (await request.json()) as { email?: string; password?: string };
-	} catch {
-		return badRequest('Invalid JSON');
-	}
+// POST /auth/instructor/login  — name + password (code)
+export async function instructorLogin(
+	request: Request,
+	env: Env,
+	_params: Params,
+	_user: null
+): Promise<Response> {
+	const body = (await request.json().catch(() => null)) as {
+		name?: string;
+		password?: string;
+	} | null;
+	if (!body) return badRequest('Invalid JSON');
 
-	const { email, password } = body;
-	if (!email || !password) return badRequest('email and password are required');
+	const { name, password } = body;
+	if (!name || !password) return badRequest('name and password are required');
 
 	const instructor = await env.DB.prepare(
-		'SELECT id, email, name, password_hash FROM instructors WHERE email = ?'
+		'SELECT id, name, login_name, password_hash FROM instructors WHERE lower(login_name) = lower(?)'
 	)
-		.bind(email.toLowerCase().trim())
-		.first<{ id: number; email: string; name: string; password_hash: string }>();
+		.bind(name.trim())
+		.first<{ id: number; name: string; login_name: string; password_hash: string }>();
 
-	if (!instructor) return unauthorized('Invalid credentials');
+	if (!instructor) return unauthorized('Invalid name or password');
 
 	const valid = await verifyPassword(password, instructor.password_hash);
-	if (!valid) return unauthorized('Invalid credentials');
+	if (!valid) return unauthorized('Invalid name or password');
 
 	const token = generateToken();
 	await env.DB.prepare(
@@ -46,24 +50,27 @@ export async function instructorLogin(request: Request, env: Env): Promise<Respo
 
 	return json({
 		token,
-		user: { type: 'instructor', id: instructor.id, email: instructor.email, name: instructor.name },
+		user: { type: 'instructor', id: instructor.id, name: instructor.name },
 	});
 }
 
-// POST /auth/student/login
-export async function studentLogin(request: Request, env: Env): Promise<Response> {
-	let body: { firstName?: string; accessCode?: string };
-	try {
-		body = (await request.json()) as { firstName?: string; accessCode?: string };
-	} catch {
-		return badRequest('Invalid JSON');
-	}
+// POST /auth/student/login  — name + 4-digit code
+export async function studentLogin(
+	request: Request,
+	env: Env,
+	_params: Params,
+	_user: null
+): Promise<Response> {
+	const body = (await request.json().catch(() => null)) as {
+		firstName?: string;
+		accessCode?: string;
+	} | null;
+	if (!body) return badRequest('Invalid JSON');
 
 	const { firstName, accessCode } = body;
 	if (!firstName || !accessCode) return badRequest('firstName and accessCode are required');
 	if (!/^\d{4}$/.test(accessCode)) return badRequest('accessCode must be 4 digits');
 
-	// Case-insensitive name match
 	const student = await env.DB.prepare(
 		`SELECT s.id, s.first_name, s.access_code, l.code AS level_code
 		 FROM students s
@@ -85,12 +92,22 @@ export async function studentLogin(request: Request, env: Env): Promise<Response
 
 	return json({
 		token,
-		user: { type: 'student', id: student.id, firstName: student.first_name, levelCode: student.level_code },
+		user: {
+			type: 'student',
+			id: student.id,
+			firstName: student.first_name,
+			levelCode: student.level_code,
+		},
 	});
 }
 
-// POST /auth/logout  (works for both roles)
-export async function logout(request: Request, env: Env, user: AuthedUser): Promise<Response> {
+// POST /auth/logout
+export async function logout(
+	request: Request,
+	env: Env,
+	_params: Params,
+	_user: AuthedUser
+): Promise<Response> {
 	const header = request.headers.get('Authorization') ?? '';
 	const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
 	if (token) {
@@ -100,6 +117,11 @@ export async function logout(request: Request, env: Env, user: AuthedUser): Prom
 }
 
 // GET /auth/me
-export async function me(_request: Request, _env: Env, user: AuthedUser): Promise<Response> {
+export async function me(
+	_request: Request,
+	_env: Env,
+	_params: Params,
+	user: AuthedUser
+): Promise<Response> {
 	return json({ user });
 }
