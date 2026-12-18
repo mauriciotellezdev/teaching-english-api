@@ -11,6 +11,14 @@ import {
 	resetAccessCode,
 } from './routes/students';
 import { listLevels } from './routes/levels';
+import {
+	listClasses,
+	createClass,
+	getClass,
+	renameClass,
+	assignStudent,
+	removeStudent,
+} from './routes/classes';
 import type { Env } from './types';
 
 const router = new Router();
@@ -34,6 +42,14 @@ router.instructor('GET', '/students/:id', getStudent);
 router.instructor('PATCH', '/students/:id/name', updateStudentName);
 router.instructor('POST', '/students/:id/archive', archiveStudent);
 router.instructor('POST', '/students/:id/reset-code', resetAccessCode);
+
+// Instructor-only: classes and fixed student memberships
+router.instructor('GET', '/classes', listClasses);
+router.instructor('POST', '/classes', createClass);
+router.instructor('GET', '/classes/:id', getClass);
+router.instructor('PATCH', '/classes/:id', renameClass);
+router.instructor('POST', '/classes/:id/students', assignStudent);
+router.instructor('DELETE', '/classes/:id/students/:studentId', removeStudent);
 
 export default {
 	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {

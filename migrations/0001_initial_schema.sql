@@ -19,7 +19,7 @@ CREATE TABLE instructors (
 -- -----------------------------------------------
 CREATE TABLE levels (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  code        TEXT    NOT NULL UNIQUE,  -- e.g. '1A', '1B', '1C', '2'
+  code        TEXT    NOT NULL UNIQUE,  -- e.g. '1', '2', '3'
   sort_order  INTEGER NOT NULL UNIQUE,
   label       TEXT    NOT NULL,
   description TEXT
