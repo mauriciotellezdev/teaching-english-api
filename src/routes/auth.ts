@@ -17,7 +17,7 @@ function expiresAt(hours: number): string {
 export async function instructorLogin(request: Request, env: Env): Promise<Response> {
 	let body: { email?: string; password?: string };
 	try {
-		body = await request.json();
+		body = (await request.json()) as { email?: string; password?: string };
 	} catch {
 		return badRequest('Invalid JSON');
 	}
@@ -54,7 +54,7 @@ export async function instructorLogin(request: Request, env: Env): Promise<Respo
 export async function studentLogin(request: Request, env: Env): Promise<Response> {
 	let body: { firstName?: string; accessCode?: string };
 	try {
-		body = await request.json();
+		body = (await request.json()) as { firstName?: string; accessCode?: string };
 	} catch {
 		return badRequest('Invalid JSON');
 	}

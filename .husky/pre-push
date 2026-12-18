@@ -1,0 +1,5 @@
+echo "▶ type-checking..."
+npx tsc --noEmit
+
+echo "▶ dry-run build..."
+npx wrangler deploy --env production --dry-run --outdir /tmp/worker-build-check

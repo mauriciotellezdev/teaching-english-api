@@ -7,16 +7,22 @@
 		"dev": "wrangler dev",
 		"start": "wrangler dev",
 		"test": "vitest",
-		"cf-typegen": "wrangler types"
+		"cf-typegen": "wrangler types",
+		"prepare": "husky"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.4.3",
 		"@types/bcryptjs": "^2.4.6",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.7.0",
 		"typescript": "^5.5.2",
 		"vitest": "~5.0.3",
 		"wrangler": "^4"
 	},
 	"dependencies": {
 		"bcryptjs": "^3.0.3"
+	},
+	"lint-staged": {
+		"src/**/*.ts": "bash -c 'npx tsc --noEmit'"
 	}
 }
