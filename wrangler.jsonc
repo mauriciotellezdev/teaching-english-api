@@ -6,4 +6,13 @@
 	"observability": {
 		"enabled": true,
 	},
+
+	"env": {
+		"production": {
+			"name": "english-learning-api",
+		},
+		"staging": {
+			"name": "english-learning-api-staging",
+		},
+	},
 }
