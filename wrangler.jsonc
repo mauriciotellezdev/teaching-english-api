@@ -7,12 +7,27 @@
 		"enabled": true,
 	},
 
+	// Production environment (default for wrangler deploy --env production)
 	"env": {
 		"production": {
 			"name": "english-learning-api",
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "english-learning-db",
+					"database_id": "2c3c57be-fba1-46f7-b7c1-e3fa524f2140",
+				},
+			],
 		},
 		"staging": {
 			"name": "english-learning-api-staging",
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "english-learning-db-staging",
+					"database_id": "914a38f8-b524-4869-b137-43bf142bef7e",
+				},
+			],
 		},
 	},
 }

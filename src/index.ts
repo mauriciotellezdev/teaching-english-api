@@ -1,44 +1,53 @@
-export interface Env {
-	API_SECRET: string;
-}
+import { preflight, json, notFound, unauthorized } from './lib/response';
+import { resolveAuth } from './lib/auth';
+import { instructorLogin, studentLogin, logout, me } from './routes/auth';
+import type { Env } from './types';
 
-function unauthorized(): Response {
-	return Response.json({ error: 'Unauthorized' }, { status: 401 });
-}
+// Routes that require the internal API_SECRET (called from Next.js server-side)
+const API_SECRET_ROUTES = /^\/api\//;
 
-function cors(response: Response): Response {
-	const headers = new Headers(response.headers);
-	headers.set('Access-Control-Allow-Origin', '*');
-	headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-	headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-	return new Response(response.body, { status: response.status, headers });
-}
-
-// Routes that don't require the shared API secret
-const PUBLIC_PATHS = ['/health'];
+// Routes that are fully public (no auth of any kind)
+const PUBLIC_ROUTES: Record<string, (req: Request, env: Env) => Promise<Response>> = {
+	'GET /health': async () => json({ status: 'ok', service: 'english-learning-api' }),
+	'POST /auth/instructor/login': instructorLogin,
+	'POST /auth/student/login': studentLogin,
+};
 
 export default {
-	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
 
-		// Handle CORS preflight
-		if (request.method === 'OPTIONS') {
-			return cors(new Response(null, { status: 204 }));
+		// CORS preflight
+		if (request.method === 'OPTIONS') return preflight();
+
+		const routeKey = `${request.method} ${url.pathname}`;
+
+		// Public routes — no auth needed
+		if (PUBLIC_ROUTES[routeKey]) {
+			return PUBLIC_ROUTES[routeKey](request, env);
 		}
 
-		// Public routes
-		if (PUBLIC_PATHS.includes(url.pathname)) {
-			return cors(Response.json({ status: 'ok', service: 'english-learning-api' }));
+		// /api/* routes require the shared API_SECRET from Next.js server
+		if (API_SECRET_ROUTES.test(url.pathname)) {
+			const header = request.headers.get('Authorization') ?? '';
+			const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+			if (!env.API_SECRET || token !== env.API_SECRET) return unauthorized();
+			// These routes are handled below after secret check
 		}
 
-		// All other routes require the shared secret
-		const authHeader = request.headers.get('Authorization') ?? '';
-		const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+		// All other routes require a user auth token
+		const user = await resolveAuth(request, env);
 
-		if (!env.API_SECRET || token !== env.API_SECRET) {
-			return cors(unauthorized());
+		// Auth routes that need a resolved user
+		if (routeKey === 'POST /auth/logout') {
+			if (!user) return unauthorized();
+			return logout(request, env, user);
+		}
+		if (routeKey === 'GET /auth/me') {
+			if (!user) return unauthorized();
+			return me(request, env, user);
 		}
 
-		return cors(new Response('Not Found', { status: 404 }));
+		return notFound();
 	},
 } satisfies ExportedHandler<Env>;
