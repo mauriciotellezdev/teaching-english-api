@@ -106,10 +106,18 @@ export async function logout(
 	request: Request,
 	env: Env,
 	_params: Params,
-	_user: AuthedUser
+	user: AuthedUser
 ): Promise<Response> {
 	const header = request.headers.get('Authorization') ?? '';
 	const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+	if (user.type === 'student') {
+		await env.DB.prepare(
+			`UPDATE session_participants SET is_connected = 0, disconnected_at = datetime('now')
+			 WHERE student_id = ? AND is_connected = 1`
+		)
+			.bind(user.id)
+			.run();
+	}
 	if (token) {
 		await env.DB.prepare('DELETE FROM auth_tokens WHERE token = ?').bind(token).run();
 	}

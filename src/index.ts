@@ -13,6 +13,7 @@ import {
 } from './routes/students';
 import { listLevels } from './routes/levels';
 import { listLessons, getLesson, createLesson, updateLesson } from './routes/lessons';
+import { createSession, getInstructorSession, updateSession, getStudentSession } from './routes/sessions';
 import {
 	listClasses,
 	createClass,
@@ -59,6 +60,12 @@ router.instructor('GET', '/lessons', listLessons);
 router.instructor('POST', '/lessons', createLesson);
 router.instructor('GET', '/lessons/:id', getLesson);
 router.instructor('PATCH', '/lessons/:id', updateLesson);
+
+// Instructor session control and authenticated student entry
+router.instructor('POST', '/sessions', createSession);
+router.instructor('GET', '/sessions/:token', getInstructorSession);
+router.instructor('PATCH', '/sessions/:token', updateSession);
+router.student('GET', '/student/sessions/:token', getStudentSession);
 
 export default {
 	async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
