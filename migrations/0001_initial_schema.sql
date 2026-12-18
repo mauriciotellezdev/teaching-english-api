@@ -191,8 +191,6 @@ CREATE INDEX idx_auth_tokens_token ON auth_tokens(token);
 -- Seed: curriculum levels
 -- -----------------------------------------------
 INSERT INTO levels (code, sort_order, label, description) VALUES
-  ('1A', 10, 'Level 1A — Individual Vocabulary',   'Individual words with Spanish meaning and pronunciation'),
-  ('1B', 20, 'Level 1B — Simple Sentences',         'Very short sentences using familiar vocabulary'),
-  ('1C', 30, 'Level 1C — Predictable Reading',      'Short repetitive passages with simple rhythm'),
-  ('2',  40, 'Level 2 — Beginning Reading',         'Short situational passages with everyday vocabulary'),
-  ('3',  50, 'Level 3 — Developing Reading',        'Longer passages with varied sentence structures');
+  ('1', 10, '1 - Beginner',     'Foundational vocabulary, simple sentences, and predictable reading'),
+  ('2', 20, '2 - Intermediate', 'Short situational passages and everyday vocabulary'),
+  ('3', 30, '3 - Advanced',     'Longer passages, varied sentence structures, and more natural English');
