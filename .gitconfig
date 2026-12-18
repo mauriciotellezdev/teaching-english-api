@@ -2,3 +2,7 @@
 	name = Mauricio Tellez
 	email = 282408621+mauriciotellezdev@users.noreply.github.com
 	useConfigOnly = true
+
+[url "git@github-mauricio:mauriciotellezdev/"]
+	insteadOf = https://github.com/mauriciotellezdev/
+	insteadOf = git@github.com:mauriciotellezdev/
